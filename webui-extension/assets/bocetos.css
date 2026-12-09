@@ -49,7 +49,8 @@
   box-shadow: -8px 0 28px rgba(0, 0, 0, 0.4);
   font-family: system-ui, -apple-system, sans-serif;
 }
-.hb-panel[hidden] {
+.hb-panel[hidden],
+.hb-panel [hidden] {
   display: none !important;
 }
 .hb-panel.hb-floating {
@@ -78,10 +79,11 @@
   padding: 8px 10px;
   background: var(--hb-surface);
   border-bottom: 1px solid var(--hb-border);
+  white-space: nowrap;
 }
 .hb-title-input {
   flex: 1;
-  min-width: 80px;
+  min-width: 110px;
   background: transparent;
   border: 1px solid transparent;
   border-radius: 6px;
@@ -104,6 +106,7 @@
   padding: 3px 6px;
 }
 .hb-icon-btn {
+  flex-shrink: 0;
   background: transparent;
   border: 1px solid var(--hb-border);
   border-radius: 6px;
@@ -119,6 +122,7 @@
 }
 
 .hb-body {
+  position: relative;
   flex: 1;
   min-height: 0;
   display: flex;
@@ -479,3 +483,61 @@
   border-top-width: 10px;
   border-color: #334155;
 }
+
+/* v2.0.1 — Popovers flotantes, zoom flotante e inspector compacto de 1 fila */
+.hb-popover {
+  position: absolute;
+  top: 46px;
+  right: 10px;
+  z-index: 40;
+  width: 280px;
+  max-width: calc(100% - 20px);
+  background: var(--hb-surface);
+  border: 1px solid var(--hb-border);
+  border-radius: 10px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.hb-popover-wide { width: 380px; }
+.hb-popover-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  color: var(--hb-text);
+  font-size: 12px;
+  padding: 6px 8px;
+  cursor: pointer;
+}
+.hb-popover-item:hover {
+  background: rgba(56, 189, 248, 0.14);
+  border-color: rgba(56, 189, 248, 0.3);
+}
+.hb-popover-item.hb-active { color: var(--hb-accent); }
+.hb-popover-sep { height: 1px; background: var(--hb-border); margin: 2px 0; }
+.hb-popover-help { font-size: 11px; color: var(--hb-muted); padding: 4px 8px; line-height: 1.4; }
+.hb-zoom-pill {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  z-index: 20;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px 5px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.86);
+  border: 1px solid var(--hb-border);
+  backdrop-filter: blur(6px);
+}
+.hb-zoom-pill .hb-icon-btn { border: none; padding: 2px 6px; }
+.hb-inspector { padding: 4px 8px; gap: 4px; }
+.hb-swatch { width: 14px; height: 14px; }

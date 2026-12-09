@@ -1,15 +1,15 @@
 {
   "id": "hermes-bocetos",
   "name": "Hermes Bocetos",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "Editor interactivo bidireccional de bocetos y wireframes (SVG nativo, 0 dependencias) para promptear y co-diseñar interfaces con Hermes.",
   "scripts": [
-    "assets/bocetos-dsl.js?v=7",
-    "assets/bocetos-lienzo.js?v=7",
-    "assets/bocetos-panel.js?v=7"
+    "assets/bocetos-dsl.js?v=8",
+    "assets/bocetos-lienzo.js?v=8",
+    "assets/bocetos-panel.js?v=8"
   ],
   "stylesheets": [
-    "assets/bocetos.css?v=7"
+    "assets/bocetos.css?v=8"
   ],
   "permissions": {
     "storage": {
