@@ -91,7 +91,11 @@
   let abierto = false
   let flotante = false
   let mostrarGrid = true
+  let mostrarMarco = true
+  let mostrarPreviewIa = false
+  let mostrarAyuda = false
   let herramientaActiva = 'seleccionar'
+  let seleccionadosActuales = []
   const historialUndo = []
   const historialRedo = []
   let ultimoSnapshot = clonar(boceto)
@@ -310,8 +314,250 @@
   btnZoomOut.addEventListener('click', () => aplicarZoom(lienzo.getZoom() - 0.25))
   btnZoomIn.addEventListener('click', () => aplicarZoom(lienzo.getZoom() + 0.25))
 
-  topbar.append(tituloInput, vpSelect, btnZoomOut, lblZoom, btnZoomIn, btnGrid, btnUndo, btnRedo, btnPng, btnFloat, btnCerrar)
+  const btnMarco = el('button', 'hb-icon-btn hb-active', '📱')
+  btnMarco.type = 'button'
+  btnMarco.title = 'Mostrar/ocultar marco de dispositivo'
+  btnMarco.addEventListener('click', () => {
+    mostrarMarco = !mostrarMarco
+    lienzo.setMostrarMarco(mostrarMarco)
+    btnMarco.classList.toggle('hb-active', mostrarMarco)
+  })
+
+  const tplSelect = el('select', 'hb-select hb-tpl-select')
+  tplSelect.setAttribute('aria-label', 'Plantillas rápidas')
+  const tplPlaceholder = el('option', null, '✦ Plantillas…')
+  tplPlaceholder.value = ''
+  tplSelect.appendChild(tplPlaceholder)
+  for (const tpl of dsl.PLANTILLAS || []) {
+    const opt = el('option', null, tpl.nombre)
+    opt.value = tpl.id
+    tplSelect.appendChild(opt)
+  }
+  const tplClear = el('option', null, '🗑 Limpiar pantalla')
+  tplClear.value = '__limpiar__'
+  tplSelect.appendChild(tplClear)
+  tplSelect.addEventListener('change', () => {
+    const val = tplSelect.value
+    tplSelect.value = ''
+    if (!val) return
+    if (val === '__limpiar__') {
+      snapshotUndo()
+      const p = boceto.pantallas[pantallaIdx]
+      if (p) p.el = []
+      guardarStorage(boceto)
+      refrescarUI()
+      return
+    }
+    const tpl = (dsl.PLANTILLAS || []).find((t) => t.id === val)
+    if (!tpl) return
+    snapshotUndo()
+    boceto = tpl.crear()
+    bocetoBase = null
+    pantallaIdx = 0
+    guardarStorage(boceto)
+    refrescarUI()
+  })
+
+  const btnAiPreview = el('button', 'hb-icon-btn', '👁 IA')
+  btnAiPreview.type = 'button'
+  btnAiPreview.title = 'Ver qué entiende Hermes de este boceto'
+  btnAiPreview.addEventListener('click', () => {
+    mostrarPreviewIa = !mostrarPreviewIa
+    btnAiPreview.classList.toggle('hb-active', mostrarPreviewIa)
+    aiPreviewDrawer.hidden = !mostrarPreviewIa
+    if (mostrarPreviewIa) actualizarPreviewIa()
+  })
+
+  const btnAyuda = el('button', 'hb-icon-btn', '?')
+  btnAyuda.type = 'button'
+  btnAyuda.title = 'Guía rápida de uso'
+  btnAyuda.addEventListener('click', () => {
+    mostrarAyuda = !mostrarAyuda
+    btnAyuda.classList.toggle('hb-active', mostrarAyuda)
+    helpBar.hidden = !mostrarAyuda
+  })
+
+  topbar.append(tituloInput, vpSelect, tplSelect, btnZoomOut, lblZoom, btnZoomIn, btnGrid, btnMarco, btnAiPreview, btnAyuda, btnUndo, btnRedo, btnPng, btnFloat, btnCerrar)
   panel.appendChild(topbar)
+
+  // Guía rápida (?)
+  const helpBar = el('div', 'hb-help-bar')
+  helpBar.hidden = true
+  for (const tip of [
+    '1. Elige una figura a la izquierda y haz clic en el lienzo (o doble clic en la herramienta).',
+    '2. Doble clic sobre cualquier figura para editar su texto.',
+    '3. Arrastra en el fondo vacío o usa Shift+clic para seleccionar varias figuras.',
+    '4. Usa el inspector de abajo para colores, tamaño, Nota IA (!) y navegación (↪).',
+  ]) {
+    helpBar.appendChild(el('div', 'hb-help-item', tip))
+  }
+  panel.appendChild(helpBar)
+
+  // Inspector contextual de propiedades
+  const inspector = el('div', 'hb-inspector')
+  panel.appendChild(inspector)
+
+  function renderInspector() {
+    while (inspector.firstChild) inspector.removeChild(inspector.firstChild)
+    if (!seleccionadosActuales || seleccionadosActuales.length === 0) {
+      inspector.appendChild(
+        el('div', 'hb-inspector-hint', 'Selecciona una figura para editar color, texto, nota IA o navegación · Arrastra en el fondo para seleccionar varias'),
+      )
+      return
+    }
+    const primero = seleccionadosActuales[0]
+    const row1 = el('div', 'hb-inspector-row')
+
+    // Paleta de colores
+    const paletaWrap = el('div', 'hb-seg-group')
+    const pal = lienzoApi.PALETA_COLORES || {}
+    for (const cKey of dsl.COLORES || []) {
+      const info = pal[cKey] || { label: cKey, stroke: '#94a3b8' }
+      const sw = el('button', 'hb-swatch')
+      sw.type = 'button'
+      sw.title = `Color ${info.label}`
+      sw.style.background = info.stroke
+      sw.classList.toggle('hb-active', primero.color === cKey)
+      sw.addEventListener('click', () => {
+        snapshotUndo()
+        lienzo.aplicarPropiedad({ color: primero.color === cKey ? undefined : cKey })
+      })
+      paletaWrap.appendChild(sw)
+    }
+    row1.appendChild(paletaWrap)
+
+    // Relleno
+    const fillGroup = el('div', 'hb-seg-group')
+    for (const [rk, rLbl] of [['suave', 'Suave'], ['solido', 'Sólido'], ['borde', 'Borde']]) {
+      const b = el('button', 'hb-seg-btn', rLbl)
+      b.type = 'button'
+      const actualFill = primero.relleno || 'suave'
+      b.classList.toggle('hb-active', actualFill === rk)
+      b.addEventListener('click', () => {
+        snapshotUndo()
+        lienzo.aplicarPropiedad({ relleno: rk === 'suave' ? undefined : rk })
+      })
+      fillGroup.appendChild(b)
+    }
+    row1.appendChild(fillGroup)
+
+    // Tamaño de texto
+    const tamGroup = el('div', 'hb-seg-group')
+    for (const tk of dsl.TAMANOS_TEXTO || ['sm', 'md', 'lg', 'xl']) {
+      const b = el('button', 'hb-seg-btn', tk.toUpperCase())
+      b.type = 'button'
+      b.classList.toggle('hb-active', (primero.tam || 'md') === tk)
+      b.addEventListener('click', () => {
+        snapshotUndo()
+        lienzo.aplicarPropiedad({ tam: tk === 'md' ? undefined : tk })
+      })
+      tamGroup.appendChild(b)
+    }
+    row1.appendChild(tamGroup)
+
+    // Alineación + Negrita
+    const alinGroup = el('div', 'hb-seg-group')
+    for (const [ak, aIcon, aTitle] of [['izq', '◧', 'Alinear izquierda'], ['centro', '◫', 'Centrar'], ['der', '◨', 'Alinear derecha']]) {
+      const b = el('button', 'hb-seg-btn', aIcon)
+      b.type = 'button'
+      b.title = aTitle
+      b.classList.toggle('hb-active', primero.alin === ak)
+      b.addEventListener('click', () => {
+        snapshotUndo()
+        lienzo.aplicarPropiedad({ alin: primero.alin === ak ? undefined : ak })
+      })
+      alinGroup.appendChild(b)
+    }
+    const bBold = el('button', 'hb-seg-btn hb-bold-btn', 'B')
+    bBold.type = 'button'
+    bBold.title = 'Negrita'
+    bBold.classList.toggle('hb-active', primero.negrita === true)
+    bBold.addEventListener('click', () => {
+      snapshotUndo()
+      lienzo.aplicarPropiedad({ negrita: primero.negrita ? undefined : true })
+    })
+    alinGroup.appendChild(bBold)
+    row1.appendChild(alinGroup)
+
+    // Capas + Duplicar + Borrar
+    const actGroup = el('div', 'hb-seg-group')
+    for (const [ico, title, fn] of [
+      ['⬆', 'Traer al frente', () => { snapshotUndo(); lienzo.moverCapa('frente') }],
+      ['⬇', 'Enviar atrás', () => { snapshotUndo(); lienzo.moverCapa('atras') }],
+      ['⧉', 'Duplicar (Ctrl+D)', () => { snapshotUndo(); lienzo.duplicarSeleccion() }],
+      ['🗑', 'Eliminar (Supr)', () => { snapshotUndo(); lienzo.eliminarSeleccion() }],
+    ]) {
+      const b = el('button', 'hb-seg-btn', ico)
+      b.type = 'button'
+      b.title = title
+      b.addEventListener('click', fn)
+      actGroup.appendChild(b)
+    }
+    row1.appendChild(actGroup)
+    inspector.appendChild(row1)
+
+    if (seleccionadosActuales.length === 1) {
+      const row2 = el('div', 'hb-inspector-row hb-inspector-row2')
+      const notaLbl = el('span', 'hb-insp-lbl', '💬')
+      notaLbl.title = 'Nota de comportamiento para Hermes'
+      const notaInput = el('input', 'hb-insp-input')
+      notaInput.type = 'text'
+      notaInput.maxLength = dsl.LIMITES.maxTexto
+      notaInput.placeholder = 'Nota para Hermes (ej. Al tocar valida y abre Dashboard)...'
+      notaInput.value = primero.nota || ''
+      notaInput.addEventListener('change', () => {
+        snapshotUndo()
+        lienzo.aplicarPropiedad({ nota: notaInput.value.trim() || undefined })
+      })
+
+      const irLbl = el('span', 'hb-insp-lbl', '↪')
+      irLbl.title = 'Navegar a pantalla'
+      const irSelect = el('select', 'hb-select')
+      const optNone = el('option', null, '(sin enlace)')
+      optNone.value = ''
+      irSelect.appendChild(optNone)
+      for (const p of boceto.pantallas) {
+        const opt = el('option', null, `${p.id}: ${p.nombre}`)
+        opt.value = p.id
+        irSelect.appendChild(opt)
+      }
+      irSelect.value = primero.ir || ''
+      irSelect.addEventListener('change', () => {
+        snapshotUndo()
+        lienzo.aplicarPropiedad({ ir: irSelect.value || undefined })
+      })
+
+      row2.append(notaLbl, notaInput, irLbl, irSelect)
+      inspector.appendChild(row2)
+    }
+  }
+
+  // Drawer "Qué entiende Hermes"
+  const aiPreviewDrawer = el('div', 'hb-ai-preview')
+  aiPreviewDrawer.hidden = true
+  const aiPreviewHead = el('div', 'hb-ai-preview-head')
+  const aiPreviewStats = el('span', 'hb-ai-stats', '')
+  let verJsonEnPreview = false
+  const btnToggleJson = el('button', 'hb-mini-btn', 'Ver JSON')
+  btnToggleJson.type = 'button'
+  btnToggleJson.addEventListener('click', () => {
+    verJsonEnPreview = !verJsonEnPreview
+    btnToggleJson.textContent = verJsonEnPreview ? 'Ver resumen' : 'Ver JSON'
+    actualizarPreviewIa()
+  })
+  aiPreviewHead.append(el('strong', null, '👁 Qué entiende Hermes de tu boceto'), aiPreviewStats, btnToggleJson)
+  const aiPreviewPre = el('pre', 'hb-ai-preview-pre', '')
+  aiPreviewDrawer.append(aiPreviewHead, aiPreviewPre)
+  panel.appendChild(aiPreviewDrawer)
+
+  function actualizarPreviewIa() {
+    if (!mostrarPreviewIa) return
+    const totalEls = boceto.pantallas.reduce((acc, p) => acc + p.el.length, 0)
+    aiPreviewStats.textContent = `${boceto.pantallas.length} pant. · ${totalEls} elem.`
+    aiPreviewPre.textContent = verJsonEnPreview
+      ? JSON.stringify(boceto, null, 2)
+      : dsl.generarResumenEspacial(boceto)
+  }
 
   // Cuerpo central: riel izquierdo + lienzo SVG
   const body = el('div', 'hb-body')
@@ -350,6 +596,11 @@
       registrarCambioLienzo()
       guardarStorage(boceto)
       renderStripPantallas()
+      actualizarPreviewIa()
+    },
+    alCambiarSeleccion(items) {
+      seleccionadosActuales = items || []
+      renderInspector()
     },
     alCambiarHerramienta(h) {
       herramientaActiva = h
@@ -504,8 +755,10 @@
     btnGrid.classList.toggle('hb-active', mostrarGrid)
     actualizarRail()
     const p = boceto.pantallas[pantallaIdx] || boceto.pantallas[0]
-    if (p) lienzo.cargar(p, boceto.grid)
+    if (p) lienzo.cargar(p, boceto.grid, boceto.viewport)
     renderStripPantallas()
+    renderInspector()
+    actualizarPreviewIa()
   }
 
   function togglePanel(forzar) {

@@ -49,11 +49,58 @@ test('parseBoceto valida límites, acota al grid, deduplica IDs y calcula padre'
   assert.equal(els[2].texto.length, 200)
 })
 
-test('parseBoceto rechaza >12KB y versiones distintas de 1', () => {
-  const grande = JSON.stringify({ v: 1, titulo: 'a'.repeat(13000), pantallas: [] })
+test('parseBoceto rechaza >24KB y versiones distintas de 1', () => {
+  const grande = JSON.stringify({ v: 1, titulo: 'a'.repeat(25000), pantallas: [] })
   assert.equal(dsl.parseBoceto(grande).ok, false)
   assert.equal(dsl.parseBoceto('{"v":2,"pantallas":[]}').ok, false)
   assert.equal(dsl.parseBoceto('{mal json').ok, false)
+})
+
+test('v2: colores, relleno, tipografía y las 4 plantillas validan correctamente', () => {
+  const raw = JSON.stringify({
+    v: 1,
+    id: 'b-v2',
+    rev: 1,
+    autor: 'usuario',
+    titulo: 'Estilos',
+    viewport: 'movil',
+    grid: [24, 48],
+    pantallas: [
+      {
+        id: 'p1',
+        nombre: 'P1',
+        el: [
+          { id: 'b1', tipo: 'boton', x: 2, y: 4, w: 10, h: 3, texto: 'OK', color: 'verde', relleno: 'solido', tam: 'lg', alin: 'centro', negrita: true, nota: 'Guardar' },
+          { id: 'b2', tipo: 'boton', x: 2, y: 8, w: 10, h: 3, texto: 'Mal', color: 'inexistente', relleno: 'raro', tam: 'gigante', alin: 'diagonal', negrita: 'si' },
+        ],
+      },
+    ],
+  })
+  const res = dsl.parseBoceto(raw)
+  assert.equal(res.ok, true)
+  const [b1, b2] = res.boceto.pantallas[0].el
+  assert.equal(b1.color, 'verde')
+  assert.equal(b1.relleno, 'solido')
+  assert.equal(b1.tam, 'lg')
+  assert.equal(b1.alin, 'centro')
+  assert.equal(b1.negrita, true)
+  assert.equal(b2.color, undefined)
+  assert.equal(b2.relleno, undefined)
+  assert.equal(b2.tam, undefined)
+  assert.equal(b2.alin, undefined)
+  assert.equal(b2.negrita, undefined)
+
+  const resumen = dsl.generarResumenEspacial(res.boceto)
+  assert.ok(resumen.includes('[verde solido lg negrita]'))
+  assert.ok(resumen.includes('nota:"Guardar"'))
+
+  assert.equal(dsl.PLANTILLAS.length, 4)
+  for (const tpl of dsl.PLANTILLAS) {
+    const b = tpl.crear()
+    assert.equal(b.v, 1)
+    assert.ok(b.pantallas.length >= 1)
+    assert.ok(b.pantallas[0].el.length >= 3)
+  }
 })
 
 test('calcularDiffBoceto, generarResumenEspacial y serializarParaPrompt generan salida clara', () => {

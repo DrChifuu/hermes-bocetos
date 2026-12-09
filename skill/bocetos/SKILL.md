@@ -26,10 +26,15 @@ Emite el bloque en **JSON válido compacto** (sin comentarios ni trailing commas
 - `viewport`: `"movil"` (`grid: [24, 48]`), `"tablet"` (`grid: [32, 40]`) o `"escritorio"` (`grid: [48, 28]`)
 - `grid`: `[cols, rows]` coincidente con `viewport`
 - `pantallas`: arreglo de `{ "id": "p1", "nombre": "Pantalla 1", "el": [...] }`
-  - Cada elemento en `el`: `{ "id", "tipo", "x", "y", "w", "h", "texto", "padre"?, "ir"?, "nota"? }`
+  - Cada elemento en `el`: `{ "id", "tipo", "x", "y", "w", "h", "texto", "padre"?, "ir"?, "nota"?, "color"?, "relleno"?, "tam"?, "alin"?, "negrita"? }`
   - `padre` (opcional): `id` de un `contenedor` o `tarjeta` que lo contiene
   - `ir` (opcional): `id` de otra pantalla a la que navega (ej. `"p2"`)
   - `nota` (opcional): aclaración breve de comportamiento
+  - `color` (opcional): `"neutro" | "azul" | "verde" | "ambar" | "rojo" | "morado" | "cian" | "rosa"`
+  - `relleno` (opcional): `"suave" | "solido" | "borde"`
+  - `tam` (opcional): `"sm" | "md" | "lg" | "xl"`
+  - `alin` (opcional): `"izq" | "centro" | "der"`
+  - `negrita` (opcional): `true`
 - `flujo`: arreglo opcional de transiciones como objetos `{ "de": "p1.e4", "a": "p2", "texto": "Crear nota" }` (coincide con el formato canónico de `bocetos-dsl.js`)
 
 ## Tipos válidos (11)
@@ -39,7 +44,7 @@ Emite el bloque en **JSON válido compacto** (sin comentarios ni trailing commas
 ## Reglas de oro
 
 1. **JSON estricto:** solo JSON válido dentro de ` ```boceto ` (sin comentarios `//`, sin comas finales).
-2. **Límites:** máximo `12` pantallas, máximo `120` elementos por pantalla, `texto <= 200` caracteres, bloque `<= 12 KB`, coordenadas enteras dentro del `grid` (`0 <= x < cols`, `0 <= y < rows`, `x + w <= cols`, `y + h <= rows`).
+2. **Límites:** máximo `12` pantallas, máximo `120` elementos por pantalla, `texto <= 200` caracteres, bloque `<= 24 KB`, coordenadas enteras dentro del `grid` (`0 <= x < cols`, `0 <= y < rows`, `x + w <= cols`, `y + h <= rows`).
 3. **Un boceto concreto primero:** si hay ambigüedad visual, propón 1 boceto limpio y editable antes de escribir código extenso.
 4. **Respeto exacto a `rev+1`:** cuando el usuario edite y reenvíe un boceto (`rev+1`), respeta fielmente sus nuevas posiciones, tamaños, textos y orden de pantallas al iterar o implementar.
 

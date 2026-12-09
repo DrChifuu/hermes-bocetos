@@ -34,18 +34,87 @@
     flecha: '→',
   }
 
-  const COLOR_TIPO = {
-    contenedor: { fill: 'rgba(148,163,184,0.10)', stroke: '#64748b', dash: '4 3' },
-    header: { fill: 'rgba(59,130,246,0.16)', stroke: '#3b82f6' },
-    sidebar: { fill: 'rgba(99,102,241,0.14)', stroke: '#6366f1' },
-    tarjeta: { fill: 'rgba(16,185,129,0.12)', stroke: '#10b981' },
-    boton: { fill: 'rgba(245,158,11,0.22)', stroke: '#f59e0b' },
-    input: { fill: 'rgba(255,255,255,0.06)', stroke: '#94a3b8' },
-    avatar: { fill: 'rgba(236,72,153,0.18)', stroke: '#ec4899' },
-    texto: { fill: 'transparent', stroke: 'rgba(148,163,184,0.45)', dash: '2 2' },
-    imagen: { fill: 'rgba(6,182,212,0.12)', stroke: '#06b6d4' },
-    lista: { fill: 'rgba(168,85,247,0.12)', stroke: '#a855f7' },
-    flecha: { fill: 'transparent', stroke: '#f97316' },
+  const PALETA_COLORES = Object.freeze({
+    neutro: { label: 'Neutro', stroke: '#94a3b8', softFill: 'rgba(148,163,184,0.12)', solidFill: '#475569', solidText: '#f8fafc' },
+    azul: { label: 'Azul', stroke: '#3b82f6', softFill: 'rgba(59,130,246,0.16)', solidFill: '#2563eb', solidText: '#ffffff' },
+    verde: { label: 'Verde', stroke: '#10b981', softFill: 'rgba(16,185,129,0.15)', solidFill: '#059669', solidText: '#ffffff' },
+    ambar: { label: 'Ámbar', stroke: '#f59e0b', softFill: 'rgba(245,158,11,0.18)', solidFill: '#d97706', solidText: '#0f172a' },
+    rojo: { label: 'Rojo', stroke: '#ef4444', softFill: 'rgba(239,68,68,0.16)', solidFill: '#dc2626', solidText: '#ffffff' },
+    morado: { label: 'Morado', stroke: '#a855f7', softFill: 'rgba(168,85,247,0.15)', solidFill: '#9333ea', solidText: '#ffffff' },
+    cian: { label: 'Cian', stroke: '#06b6d4', softFill: 'rgba(6,182,212,0.14)', solidFill: '#0891b2', solidText: '#ffffff' },
+    rosa: { label: 'Rosa', stroke: '#ec4899', softFill: 'rgba(236,72,153,0.16)', solidFill: '#db2777', solidText: '#ffffff' },
+  })
+
+  const COLOR_DEFECTO_TIPO = {
+    contenedor: 'neutro',
+    header: 'azul',
+    sidebar: 'morado',
+    tarjeta: 'verde',
+    boton: 'ambar',
+    input: 'neutro',
+    avatar: 'rosa',
+    texto: 'neutro',
+    imagen: 'cian',
+    lista: 'morado',
+    flecha: 'ambar',
+  }
+
+  const TAMANO_PX = { sm: 9.5, md: 11.5, lg: 14, xl: 18 }
+  let clipCounter = 0
+
+  function resolverEstilo(item) {
+    const colorKey = item.color && PALETA_COLORES[item.color] ? item.color : (COLOR_DEFECTO_TIPO[item.tipo] || 'neutro')
+    const pal = PALETA_COLORES[colorKey]
+    const relleno = item.relleno || 'suave'
+    let fill = pal.softFill
+    let textColor = '#f1f5f9'
+    let dash = null
+
+    if (relleno === 'solido') {
+      fill = pal.solidFill
+      textColor = pal.solidText
+    } else if (relleno === 'borde') {
+      fill = 'rgba(15,23,42,0.22)'
+    } else if (item.tipo === 'texto') {
+      fill = 'transparent'
+      dash = '2 2'
+    } else if (item.tipo === 'contenedor') {
+      dash = '4 3'
+    } else if (item.tipo === 'input') {
+      fill = 'rgba(2,6,23,0.48)'
+    }
+    return { stroke: pal.stroke, fill, textColor, dash, relleno }
+  }
+
+  function envolverTexto(texto, anchoPx, fontSize, maxLineas) {
+    const raw = String(texto || '')
+    const maxChars = Math.max(4, Math.floor((anchoPx - 12) / (fontSize * 0.56)))
+    const lineas = []
+    for (const parrafo of raw.split('\n')) {
+      if (lineas.length >= maxLineas) break
+      const palabras = parrafo.split(/\s+/).filter(Boolean)
+      if (palabras.length === 0) {
+        lineas.push('')
+        continue
+      }
+      let actual = ''
+      for (const pal of palabras) {
+        const cand = actual ? `${actual} ${pal}` : pal
+        if (cand.length <= maxChars) {
+          actual = cand
+        } else {
+          if (actual) {
+            lineas.push(actual)
+            if (lineas.length >= maxLineas) break
+          }
+          actual = pal.slice(0, maxChars)
+        }
+      }
+      if (actual && lineas.length < maxLineas) {
+        lineas.push(actual)
+      }
+    }
+    return lineas.slice(0, maxLineas)
   }
 
   function elSvg(tag, attrs) {
@@ -58,8 +127,8 @@
     return node
   }
 
-  function dibujarForma(g, item, px, py, pw, ph, compacto) {
-    const estilo = COLOR_TIPO[item.tipo] || COLOR_TIPO.contenedor
+  function dibujarForma(g, defs, item, px, py, pw, ph, compacto) {
+    const estilo = resolverEstilo(item)
     if (item.tipo === 'avatar') {
       const r = Math.min(pw, ph) / 2 - 1
       g.appendChild(
@@ -75,7 +144,7 @@
     } else if (item.tipo === 'flecha') {
       const yMid = py + ph / 2
       const x1 = px + 4
-      const x2 = Math.max(x1 + 4, px + pw - 6)
+      const x2 = Math.max(x1 + 4, px + pw - 8)
       g.appendChild(
         elSvg('line', {
           x1,
@@ -93,7 +162,7 @@
         }),
       )
     } else {
-      const rx = item.tipo === 'boton' ? 6 : item.tipo === 'tarjeta' ? 5 : 3
+      const rx = item.tipo === 'boton' ? 7 : item.tipo === 'tarjeta' ? 8 : item.tipo === 'input' ? 5 : 4
       g.appendChild(
         elSvg('rect', {
           x: px,
@@ -107,52 +176,94 @@
           'stroke-dasharray': estilo.dash || null,
         }),
       )
-      if (item.tipo === 'imagen' && !compacto) {
-        g.appendChild(
-          elSvg('line', {
-            x1: px + 2,
-            y1: py + 2,
-            x2: px + pw - 2,
-            y2: py + ph - 2,
-            stroke: estilo.stroke,
-            'stroke-opacity': '0.35',
-            'stroke-width': 1,
-          }),
-        )
-        g.appendChild(
-          elSvg('line', {
-            x1: px + pw - 2,
-            y1: py + 2,
-            x2: px + 2,
-            y2: py + ph - 2,
-            stroke: estilo.stroke,
-            'stroke-opacity': '0.35',
-            'stroke-width': 1,
-          }),
-        )
+      if (!compacto) {
+        if (item.tipo === 'header') {
+          g.appendChild(elSvg('line', { x1: px, y1: py + ph, x2: px + pw, y2: py + ph, stroke: estilo.stroke, 'stroke-opacity': '0.5', 'stroke-width': 1 }))
+          if (pw >= 120) {
+            for (let b = 0; b < 3; b += 1) {
+              g.appendChild(elSvg('line', { x1: px + 8, y1: py + ph / 2 - 4 + b * 4, x2: px + 18, y2: py + ph / 2 - 4 + b * 4, stroke: estilo.textColor, 'stroke-opacity': '0.55', 'stroke-width': 1.4 }))
+            }
+          }
+        } else if (item.tipo === 'sidebar') {
+          g.appendChild(elSvg('rect', { x: px, y: py, width: 3, height: ph, fill: estilo.stroke, 'fill-opacity': '0.65' }))
+        } else if (item.tipo === 'tarjeta' && ph >= 52) {
+          g.appendChild(elSvg('rect', { x: px + 1, y: py + 1, width: Math.max(1, pw - 2), height: 4, rx: 2, fill: estilo.stroke, 'fill-opacity': '0.45' }))
+        } else if (item.tipo === 'lista' && ph >= 48) {
+          const paso = 22
+          for (let ry = py + paso; ry < py + ph - 6; ry += paso) {
+            g.appendChild(elSvg('line', { x1: px + 6, y1: ry, x2: px + pw - 6, y2: ry, stroke: estilo.stroke, 'stroke-opacity': '0.25', 'stroke-width': 1 }))
+          }
+        } else if (item.tipo === 'imagen') {
+          g.appendChild(elSvg('line', { x1: px + 3, y1: py + 3, x2: px + pw - 3, y2: py + ph - 3, stroke: estilo.stroke, 'stroke-opacity': '0.28', 'stroke-width': 1 }))
+          g.appendChild(elSvg('line', { x1: px + pw - 3, y1: py + 3, x2: px + 3, y2: py + ph - 3, stroke: estilo.stroke, 'stroke-opacity': '0.28', 'stroke-width': 1 }))
+        }
       }
     }
 
-    if (!compacto && item.texto) {
-      const lineas = String(item.texto).split('\n').slice(0, 4)
+    if (!compacto && item.texto && item.tipo !== 'flecha') {
+      const fontSize = TAMANO_PX[item.tam] || TAMANO_PX.md
+      const lineHeight = Math.round(fontSize * 1.25)
+      const alinDef = item.tipo === 'boton' || item.tipo === 'avatar' ? 'centro' : 'izq'
+      const alin = item.alin || alinDef
+      const anchor = alin === 'centro' ? 'middle' : alin === 'der' ? 'end' : 'start'
+      const padLeft = item.tipo === 'header' && pw >= 120 && alin === 'izq' ? 24 : 7
+      const tx = alin === 'centro' ? px + pw / 2 : alin === 'der' ? px + pw - 7 : px + padLeft
+      const maxLineas = Math.max(1, Math.floor((ph - 6) / lineHeight))
+      const lineas = envolverTexto(item.texto, pw - (padLeft - 7), fontSize, maxLineas)
+
+      let clipAttr = null
+      if (defs) {
+        clipCounter += 1
+        const cid = `hb-clip-${clipCounter}`
+        const cp = elSvg('clipPath', { id: cid })
+        cp.appendChild(elSvg('rect', { x: px + 2, y: py + 2, width: Math.max(1, pw - 4), height: Math.max(1, ph - 4) }))
+        defs.appendChild(cp)
+        clipAttr = `url(#${cid})`
+      }
+
+      const startY =
+        item.tipo === 'boton' || item.tipo === 'avatar'
+          ? py + Math.max(fontSize + 2, (ph - (lineas.length - 1) * lineHeight) / 2 + fontSize * 0.35)
+          : py + fontSize + 4
+
       const textEl = elSvg('text', {
-        x: px + (item.tipo === 'boton' || item.tipo === 'avatar' ? pw / 2 : 6),
-        y: py + (item.tipo === 'boton' || item.tipo === 'avatar' ? ph / 2 + 4 : 15),
-        'text-anchor': item.tipo === 'boton' || item.tipo === 'avatar' ? 'middle' : 'start',
-        fill: 'currentColor',
-        'font-size': 11,
+        x: tx,
+        y: startY,
+        'text-anchor': anchor,
+        fill: item.tipo === 'input' ? '#cbd5e1' : estilo.textColor,
+        'font-size': fontSize,
+        'font-weight': item.negrita || item.tipo === 'boton' || item.tipo === 'header' ? '700' : '500',
         'font-family': 'system-ui, -apple-system, sans-serif',
         'pointer-events': 'none',
+        'clip-path': clipAttr,
       })
       for (let i = 0; i < lineas.length; i += 1) {
         const tspan = elSvg('tspan', {
-          x: px + (item.tipo === 'boton' || item.tipo === 'avatar' ? pw / 2 : 6),
-          dy: i === 0 ? 0 : 13,
+          x: tx,
+          dy: i === 0 ? 0 : lineHeight,
         })
-        tspan.textContent = lineas[i].slice(0, 36)
+        tspan.textContent = lineas[i]
         textEl.appendChild(tspan)
       }
       g.appendChild(textEl)
+    }
+
+    if (!compacto) {
+      if (item.nota) {
+        const bg = elSvg('circle', { cx: px + pw - 8, cy: py + 8, r: 6, fill: '#0f172a', stroke: '#38bdf8', 'stroke-width': 1, 'pointer-events': 'none' })
+        const txNota = elSvg('text', { x: px + pw - 8, y: py + 11, 'text-anchor': 'middle', 'font-size': 8, fill: '#38bdf8', 'pointer-events': 'none' })
+        txNota.textContent = '!'
+        g.appendChild(bg)
+        g.appendChild(txNota)
+      }
+      if (item.ir) {
+        const tagW = Math.min(46, Math.max(24, item.ir.length * 6 + 14))
+        const pill = elSvg('rect', { x: px + pw - tagW - 3, y: py + ph - 15, width: tagW, height: 12, rx: 4, fill: 'rgba(15,23,42,0.88)', stroke: '#38bdf8', 'stroke-width': 0.9, 'pointer-events': 'none' })
+        const txIr = elSvg('text', { x: px + pw - tagW / 2 - 3, y: py + ph - 6, 'text-anchor': 'middle', 'font-size': 8.5, fill: '#7dd3fc', 'font-weight': '600', 'pointer-events': 'none' })
+        txIr.textContent = `↪ ${item.ir.slice(0, 5)}`
+        g.appendChild(pill)
+        g.appendChild(txIr)
+      }
     }
   }
 
@@ -179,7 +290,7 @@
     const els = (pantalla && pantalla.el) || []
     for (const item of els) {
       const g = elSvg('g')
-      dibujarForma(g, item, item.x * 10, item.y * 10, item.w * 10, item.h * 10, true)
+      dibujarForma(g, null, item, item.x * 10, item.y * 10, item.w * 10, item.h * 10, true)
       svg.appendChild(g)
     }
     return svg
@@ -196,11 +307,13 @@
       height: h,
       viewBox: `0 0 ${w} ${h}`,
     })
+    const defs = elSvg('defs')
+    svg.appendChild(defs)
     svg.appendChild(elSvg('rect', { x: 0, y: 0, width: w, height: h, fill: '#0f172a' }))
     const gRoot = elSvg('g', { style: 'color:#f8fafc' })
     for (const item of (pantalla && pantalla.el) || []) {
       const g = elSvg('g')
-      dibujarForma(g, item, item.x * CELL, item.y * CELL, item.w * CELL, item.h * CELL, false)
+      dibujarForma(g, defs, item, item.x * CELL, item.y * CELL, item.w * CELL, item.h * CELL, false)
       gRoot.appendChild(g)
     }
     svg.appendChild(gRoot)
@@ -241,18 +354,26 @@
     let pantalla = { id: 'p1', nombre: 'Pantalla 1', el: [] }
     let seleccionados = new Set()
     let mostrarGrid = true
+    let mostrarMarco = true
     let zoom = 1.0
     let herramienta = 'seleccionar'
     let drag = null
     let marquee = null
 
     const wrap = document.createElement('div')
-    wrap.className = 'hb-canvas-wrap'
+    wrap.className = 'hb-canvas-wrap hb-device-frame hb-device-movil'
     wrap.tabIndex = 0
 
     const svg = elSvg('svg', { class: 'hb-canvas-svg' })
     wrap.appendChild(svg)
     contenedor.appendChild(wrap)
+
+    function notificarSeleccion() {
+      if (opciones && typeof opciones.alCambiarSeleccion === 'function') {
+        const items = pantalla.el.filter((e) => seleccionados.has(e.id))
+        opciones.alCambiarSeleccion(items)
+      }
+    }
 
     function emitirCambio() {
       pantalla.el = dsl.calcularPadres(pantalla.el)
@@ -318,6 +439,8 @@
       svg.style.width = `${Math.round(w * zoom)}px`
       svg.style.height = `${Math.round(h * zoom)}px`
       while (svg.firstChild) svg.removeChild(svg.firstChild)
+      const defs = elSvg('defs')
+      svg.appendChild(defs)
 
       svg.appendChild(
         elSvg('rect', {
@@ -352,7 +475,7 @@
           'data-hb-id': item.id,
           class: esSel ? 'hb-el hb-el-selected' : 'hb-el',
         })
-        dibujarForma(g, item, item.x * CELL, item.y * CELL, item.w * CELL, item.h * CELL, false)
+        dibujarForma(g, defs, item, item.x * CELL, item.y * CELL, item.w * CELL, item.h * CELL, false)
         if (esSel) {
           const px = item.x * CELL
           const py = item.y * CELL
@@ -447,6 +570,7 @@
       seleccionados = new Set([nuevo.id])
       emitirCambio()
       render()
+      notificarSeleccion()
       return nuevo
     }
 
@@ -485,6 +609,7 @@
         if (seleccionados.has(id)) seleccionados.delete(id)
         else seleccionados.add(id)
         render()
+        notificarSeleccion()
         return
       }
 
@@ -492,6 +617,7 @@
         seleccionados = new Set([id])
       }
       render()
+      notificarSeleccion()
 
       const itemsOrig = []
       for (const elItem of pantalla.el) {
@@ -605,6 +731,7 @@
       if (marquee) {
         marquee = null
         render()
+        notificarSeleccion()
       }
       if (!drag) return
       const huboCambio = drag.cambio
@@ -612,6 +739,7 @@
       if (huboCambio) {
         emitirCambio()
         render()
+        notificarSeleccion()
       }
     }
 
@@ -663,6 +791,13 @@
             copia.w = item.w
             copia.h = item.h
             copia.texto = item.texto
+            if (item.color) copia.color = item.color
+            if (item.relleno) copia.relleno = item.relleno
+            if (item.tam) copia.tam = item.tam
+            if (item.alin) copia.alin = item.alin
+            if (item.negrita) copia.negrita = true
+            if (item.nota) copia.nota = item.nota
+            if (item.ir) copia.ir = item.ir
             nuevosIds.add(copia.id)
           }
         }
@@ -707,12 +842,86 @@
     })
 
     return {
-      cargar(nuevaPantalla, nuevoGrid) {
+      cargar(nuevaPantalla, nuevoGrid, viewport) {
         pantalla = nuevaPantalla
         grid = nuevoGrid || [24, 48]
         const vigentes = new Set(pantalla.el.map((e) => e.id))
         seleccionados = new Set([...seleccionados].filter((id) => vigentes.has(id)))
+        wrap.classList.toggle('hb-device-movil', viewport === 'movil')
+        wrap.classList.toggle('hb-device-tablet', viewport === 'tablet')
+        wrap.classList.toggle('hb-device-escritorio', viewport === 'escritorio')
+        wrap.classList.toggle('hb-device-frame', mostrarMarco)
         render()
+        notificarSeleccion()
+      },
+      getSeleccionados() {
+        return pantalla.el.filter((e) => seleccionados.has(e.id))
+      },
+      aplicarPropiedad(patch) {
+        const items = pantalla.el.filter((e) => seleccionados.has(e.id))
+        if (items.length === 0) return false
+        for (const it of items) {
+          for (const [k, v] of Object.entries(patch)) {
+            if (v === undefined || v === null || v === '') delete it[k]
+            else it[k] = v
+          }
+        }
+        emitirCambio()
+        render()
+        notificarSeleccion()
+        return true
+      },
+      moverCapa(modo) {
+        if (seleccionados.size === 0) return false
+        const sel = pantalla.el.filter((e) => seleccionados.has(e.id))
+        const rest = pantalla.el.filter((e) => !seleccionados.has(e.id))
+        pantalla.el = modo === 'frente' ? [...rest, ...sel] : [...sel, ...rest]
+        emitirCambio()
+        render()
+        notificarSeleccion()
+        return true
+      },
+      duplicarSeleccion() {
+        const originales = pantalla.el.filter((e) => seleccionados.has(e.id))
+        const nuevosIds = new Set()
+        for (const item of originales) {
+          const copia = crearElementoObjeto(
+            item.tipo,
+            Math.min(grid[0] - item.w, item.x + 1),
+            Math.min(grid[1] - item.h, item.y + 1),
+          )
+          if (copia) {
+            copia.w = item.w
+            copia.h = item.h
+            copia.texto = item.texto
+            if (item.color) copia.color = item.color
+            if (item.relleno) copia.relleno = item.relleno
+            if (item.tam) copia.tam = item.tam
+            if (item.alin) copia.alin = item.alin
+            if (item.negrita) copia.negrita = true
+            if (item.nota) copia.nota = item.nota
+            if (item.ir) copia.ir = item.ir
+            nuevosIds.add(copia.id)
+          }
+        }
+        if (nuevosIds.size > 0) {
+          seleccionados = nuevosIds
+          emitirCambio()
+          render()
+          notificarSeleccion()
+        }
+      },
+      eliminarSeleccion() {
+        if (seleccionados.size === 0) return
+        pantalla.el = pantalla.el.filter((e) => !seleccionados.has(e.id))
+        seleccionados = new Set()
+        emitirCambio()
+        render()
+        notificarSeleccion()
+      },
+      setMostrarMarco(v) {
+        mostrarMarco = Boolean(v)
+        wrap.classList.toggle('hb-device-frame', mostrarMarco)
       },
       setHerramienta(h) {
         herramienta = h || 'seleccionar'
@@ -741,6 +950,7 @@
   }
 
   root.HermesBocetosLienzo = {
+    PALETA_COLORES,
     crearLienzo,
     renderMiniaturaSvg,
     exportarPng,
