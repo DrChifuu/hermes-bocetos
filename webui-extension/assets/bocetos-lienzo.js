@@ -5,6 +5,30 @@
 
   const SVG_NS = 'http://www.w3.org/2000/svg'
   const CELL = 16
+  const ZOOM_MIN = 0.25
+  const ZOOM_MAX = 4
+  const ZOOM_PASO = 1.25
+  const ZOOM_RUEDA_SENSIBILIDAD = 0.002
+
+  function limitarZoom(valor) {
+    if (valor === null || valor === undefined || valor === '') return 1
+    const numero = Number(valor)
+    if (Number.isNaN(numero)) return 1
+    return Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, numero))
+  }
+
+  function siguienteZoom(actual, direccion) {
+    const base = limitarZoom(actual)
+    if (direccion > 0) {
+      if (base < 1 && base * ZOOM_PASO >= 1) return 1
+      return limitarZoom(base * ZOOM_PASO)
+    }
+    if (direccion < 0) {
+      if (base > 1 && base / ZOOM_PASO <= 1) return 1
+      return limitarZoom(base / ZOOM_PASO)
+    }
+    return base
+  }
 
   const TAMANO_DEFECTO = {
     contenedor: [12, 10],
@@ -127,8 +151,13 @@
     return node
   }
 
-  function dibujarForma(g, defs, item, px, py, pw, ph, compacto) {
+  function dibujarForma(g, defs, item, px, py, pw, ph, compacto, zoomTrazo) {
     const estilo = resolverEstilo(item)
+    const escalaTrazo = !compacto && Number.isFinite(zoomTrazo) && zoomTrazo > 0 ? zoomTrazo : 1
+    const trazo = (base) => base / escalaTrazo
+    const dash = estilo.dash
+      ? estilo.dash.split(/\s+/).map((n) => String(Math.round((Number(n) / escalaTrazo) * 1000) / 1000)).join(' ')
+      : null
     if (item.tipo === 'avatar') {
       const r = Math.min(pw, ph) / 2 - 1
       g.appendChild(
@@ -138,7 +167,7 @@
           r: Math.max(2, r),
           fill: estilo.fill,
           stroke: estilo.stroke,
-          'stroke-width': compacto ? 1 : 1.5,
+          'stroke-width': trazo(compacto ? 1 : 1.5),
         }),
       )
     } else if (item.tipo === 'flecha') {
@@ -152,7 +181,7 @@
           x2,
           y2: yMid,
           stroke: estilo.stroke,
-          'stroke-width': compacto ? 1.2 : 2,
+          'stroke-width': trazo(compacto ? 1.2 : 2),
         }),
       )
       g.appendChild(
@@ -172,16 +201,16 @@
           rx,
           fill: estilo.fill,
           stroke: estilo.stroke,
-          'stroke-width': compacto ? 1 : 1.5,
-          'stroke-dasharray': estilo.dash || null,
+          'stroke-width': trazo(compacto ? 1 : 1.5),
+          'stroke-dasharray': dash || null,
         }),
       )
       if (!compacto) {
         if (item.tipo === 'header') {
-          g.appendChild(elSvg('line', { x1: px, y1: py + ph, x2: px + pw, y2: py + ph, stroke: estilo.stroke, 'stroke-opacity': '0.5', 'stroke-width': 1 }))
+          g.appendChild(elSvg('line', { x1: px, y1: py + ph, x2: px + pw, y2: py + ph, stroke: estilo.stroke, 'stroke-opacity': '0.5', 'stroke-width': trazo(1) }))
           if (pw >= 120) {
             for (let b = 0; b < 3; b += 1) {
-              g.appendChild(elSvg('line', { x1: px + 8, y1: py + ph / 2 - 4 + b * 4, x2: px + 18, y2: py + ph / 2 - 4 + b * 4, stroke: estilo.textColor, 'stroke-opacity': '0.55', 'stroke-width': 1.4 }))
+              g.appendChild(elSvg('line', { x1: px + 8, y1: py + ph / 2 - 4 + b * 4, x2: px + 18, y2: py + ph / 2 - 4 + b * 4, stroke: estilo.textColor, 'stroke-opacity': '0.55', 'stroke-width': trazo(1.4) }))
             }
           }
         } else if (item.tipo === 'sidebar') {
@@ -191,11 +220,11 @@
         } else if (item.tipo === 'lista' && ph >= 48) {
           const paso = 22
           for (let ry = py + paso; ry < py + ph - 6; ry += paso) {
-            g.appendChild(elSvg('line', { x1: px + 6, y1: ry, x2: px + pw - 6, y2: ry, stroke: estilo.stroke, 'stroke-opacity': '0.25', 'stroke-width': 1 }))
+            g.appendChild(elSvg('line', { x1: px + 6, y1: ry, x2: px + pw - 6, y2: ry, stroke: estilo.stroke, 'stroke-opacity': '0.25', 'stroke-width': trazo(1) }))
           }
         } else if (item.tipo === 'imagen') {
-          g.appendChild(elSvg('line', { x1: px + 3, y1: py + 3, x2: px + pw - 3, y2: py + ph - 3, stroke: estilo.stroke, 'stroke-opacity': '0.28', 'stroke-width': 1 }))
-          g.appendChild(elSvg('line', { x1: px + pw - 3, y1: py + 3, x2: px + 3, y2: py + ph - 3, stroke: estilo.stroke, 'stroke-opacity': '0.28', 'stroke-width': 1 }))
+          g.appendChild(elSvg('line', { x1: px + 3, y1: py + 3, x2: px + pw - 3, y2: py + ph - 3, stroke: estilo.stroke, 'stroke-opacity': '0.28', 'stroke-width': trazo(1) }))
+          g.appendChild(elSvg('line', { x1: px + pw - 3, y1: py + 3, x2: px + 3, y2: py + ph - 3, stroke: estilo.stroke, 'stroke-opacity': '0.28', 'stroke-width': trazo(1) }))
         }
       }
     }
@@ -250,7 +279,7 @@
 
     if (!compacto) {
       if (item.nota) {
-        const bg = elSvg('circle', { cx: px + pw - 8, cy: py + 8, r: 6, fill: '#0f172a', stroke: '#38bdf8', 'stroke-width': 1, 'pointer-events': 'none' })
+        const bg = elSvg('circle', { cx: px + pw - 8, cy: py + 8, r: 6, fill: '#0f172a', stroke: '#38bdf8', 'stroke-width': trazo(1), 'pointer-events': 'none' })
         const txNota = elSvg('text', { x: px + pw - 8, y: py + 11, 'text-anchor': 'middle', 'font-size': 8, fill: '#38bdf8', 'pointer-events': 'none' })
         txNota.textContent = '!'
         g.appendChild(bg)
@@ -258,7 +287,7 @@
       }
       if (item.ir) {
         const tagW = Math.min(46, Math.max(24, item.ir.length * 6 + 14))
-        const pill = elSvg('rect', { x: px + pw - tagW - 3, y: py + ph - 15, width: tagW, height: 12, rx: 4, fill: 'rgba(15,23,42,0.88)', stroke: '#38bdf8', 'stroke-width': 0.9, 'pointer-events': 'none' })
+        const pill = elSvg('rect', { x: px + pw - tagW - 3, y: py + ph - 15, width: tagW, height: 12, rx: 4, fill: 'rgba(15,23,42,0.88)', stroke: '#38bdf8', 'stroke-width': trazo(0.9), 'pointer-events': 'none' })
         const txIr = elSvg('text', { x: px + pw - tagW / 2 - 3, y: py + ph - 6, 'text-anchor': 'middle', 'font-size': 8.5, fill: '#7dd3fc', 'font-weight': '600', 'pointer-events': 'none' })
         txIr.textContent = `↪ ${item.ir.slice(0, 5)}`
         g.appendChild(pill)
@@ -382,25 +411,86 @@
       }
     }
 
-    function puntoSvg(ev) {
+    function notificarZoom() {
+      if (opciones && typeof opciones.alCambiarZoom === 'function') {
+        opciones.alCambiarZoom(zoom)
+      }
+    }
+
+    function metricasSvg() {
       const rect = svg.getBoundingClientRect()
-      const escalaX = (grid[0] * CELL) / Math.max(1, rect.width)
-      const escalaY = (grid[1] * CELL) / Math.max(1, rect.height)
+      const bordeX = Number(svg.clientLeft) || 0
+      const bordeY = Number(svg.clientTop) || 0
+      const ancho = Number(svg.clientWidth) || Math.max(1, rect.width - bordeX * 2)
+      const alto = Number(svg.clientHeight) || Math.max(1, rect.height - bordeY * 2)
+      return {
+        left: rect.left + bordeX,
+        top: rect.top + bordeY,
+        width: Math.max(1, ancho),
+        height: Math.max(1, alto),
+      }
+    }
+
+    function puntoSvg(ev) {
+      const rect = metricasSvg()
+      const escalaX = (grid[0] * CELL) / rect.width
+      const escalaY = (grid[1] * CELL) / rect.height
       const sx = (ev.clientX - rect.left) * escalaX
       const sy = (ev.clientY - rect.top) * escalaY
       return { sx, sy, cx: Math.floor(sx / CELL), cy: Math.floor(sy / CELL) }
     }
 
+    function centroVisible() {
+      const rect = contenedor.getBoundingClientRect()
+      const bordeX = Number(contenedor.clientLeft) || 0
+      const bordeY = Number(contenedor.clientTop) || 0
+      const ancho = contenedor.clientWidth || rect.width || 1
+      const alto = contenedor.clientHeight || rect.height || 1
+      return {
+        clientX: rect.left + bordeX + ancho / 2,
+        clientY: rect.top + bordeY + alto / 2,
+      }
+    }
+
+    function setZoom(valor, ancla) {
+      const nuevo = limitarZoom(valor)
+      if (nuevo === zoom) return zoom
+      const puntoCliente = ancla && Number.isFinite(Number(ancla.clientX)) && Number.isFinite(Number(ancla.clientY))
+        ? { clientX: Number(ancla.clientX), clientY: Number(ancla.clientY) }
+        : centroVisible()
+      const puntoLogico = puntoSvg(puntoCliente)
+      zoom = nuevo
+      render()
+      const rect = metricasSvg()
+      const xActual = rect.left + (puntoLogico.sx / (grid[0] * CELL)) * rect.width
+      const yActual = rect.top + (puntoLogico.sy / (grid[1] * CELL)) * rect.height
+      const dx = xActual - puntoCliente.clientX
+      const dy = yActual - puntoCliente.clientY
+      if (Number.isFinite(dx)) contenedor.scrollLeft += dx
+      if (Number.isFinite(dy)) contenedor.scrollTop += dy
+      notificarZoom()
+      return zoom
+    }
+
+    function zoomPaso(direccion, ancla) {
+      return setZoom(siguienteZoom(zoom, direccion), ancla)
+    }
+
+    function restablecerZoom(ancla) {
+      return setZoom(1, ancla)
+    }
+
     function abrirEditorTexto(item) {
-      const rect = svg.getBoundingClientRect()
+      const rect = metricasSvg()
+      const wrapRect = wrap.getBoundingClientRect()
       const rx = rect.width / (grid[0] * CELL)
       const ry = rect.height / (grid[1] * CELL)
       const ta = document.createElement('textarea')
       ta.className = 'hb-inline-editor'
       ta.value = item.texto || ''
       ta.maxLength = dsl.LIMITES.maxTexto
-      ta.style.left = `${svg.offsetLeft + item.x * CELL * rx}px`
-      ta.style.top = `${svg.offsetTop + item.y * CELL * ry}px`
+      ta.style.left = `${rect.left - wrapRect.left + item.x * CELL * rx}px`
+      ta.style.top = `${rect.top - wrapRect.top + item.y * CELL * ry}px`
       ta.style.width = `${Math.max(80, item.w * CELL * rx)}px`
       ta.style.height = `${Math.max(36, item.h * CELL * ry)}px`
 
@@ -436,8 +526,10 @@
       const w = grid[0] * CELL
       const h = grid[1] * CELL
       svg.setAttribute('viewBox', `0 0 ${w} ${h}`)
-      svg.style.width = `${Math.round(w * zoom)}px`
-      svg.style.height = `${Math.round(h * zoom)}px`
+      svg.setAttribute('data-hb-zoom', String(Math.round(zoom * 100)))
+      svg.style.width = `${w * zoom}px`
+      svg.style.height = `${h * zoom}px`
+      wrap.dataset.zoom = String(Math.round(zoom * 100))
       while (svg.firstChild) svg.removeChild(svg.firstChild)
       const defs = elSvg('defs')
       svg.appendChild(defs)
@@ -454,13 +546,16 @@
       )
 
       if (mostrarGrid) {
-        const gMinor = elSvg('g', { stroke: 'var(--hb-grid, rgba(148,163,184,0.09))', 'stroke-width': 0.75 })
-        const gMajor = elSvg('g', { stroke: 'var(--hb-grid-major, rgba(148,163,184,0.22))', 'stroke-width': 1 })
+        const mostrarMenor = zoom >= 0.5
+        const gMinor = elSvg('g', { stroke: 'var(--hb-grid, rgba(148,163,184,0.09))', 'stroke-width': 0.75 / zoom })
+        const gMajor = elSvg('g', { stroke: 'var(--hb-grid-major, rgba(148,163,184,0.22))', 'stroke-width': 1 / zoom })
         for (let x = 1; x < grid[0]; x += 1) {
+          if (x % 4 !== 0 && !mostrarMenor) continue
           const target = x % 4 === 0 ? gMajor : gMinor
           target.appendChild(elSvg('line', { x1: x * CELL, y1: 0, x2: x * CELL, y2: h }))
         }
         for (let y = 1; y < grid[1]; y += 1) {
+          if (y % 4 !== 0 && !mostrarMenor) continue
           const target = y % 4 === 0 ? gMajor : gMinor
           target.appendChild(elSvg('line', { x1: 0, y1: y * CELL, x2: w, y2: y * CELL }))
         }
@@ -475,22 +570,23 @@
           'data-hb-id': item.id,
           class: esSel ? 'hb-el hb-el-selected' : 'hb-el',
         })
-        dibujarForma(g, defs, item, item.x * CELL, item.y * CELL, item.w * CELL, item.h * CELL, false)
+        dibujarForma(g, defs, item, item.x * CELL, item.y * CELL, item.w * CELL, item.h * CELL, false, zoom)
         if (esSel) {
           const px = item.x * CELL
           const py = item.y * CELL
           const pw = item.w * CELL
           const ph = item.h * CELL
+          const unidad = 1 / zoom
           g.appendChild(
             elSvg('rect', {
-              x: px - 1,
-              y: py - 1,
-              width: pw + 2,
-              height: ph + 2,
+              x: px - unidad,
+              y: py - unidad,
+              width: pw + 2 * unidad,
+              height: ph + 2 * unidad,
               fill: 'none',
               stroke: '#38bdf8',
-              'stroke-width': seleccionados.size > 1 ? 1.5 : 1.5,
-              'stroke-dasharray': seleccionados.size > 1 ? '4 2' : null,
+              'stroke-width': 1.5 * unidad,
+              'stroke-dasharray': seleccionados.size > 1 ? `${4 * unidad} ${2 * unidad}` : null,
               'pointer-events': 'none',
             }),
           )
@@ -508,14 +604,14 @@
             for (const [dir, hx, hy] of handles) {
               g.appendChild(
                 elSvg('rect', {
-                  x: hx - 4,
-                  y: hy - 4,
-                  width: 8,
-                  height: 8,
-                  rx: 1.5,
+                  x: hx - 4 * unidad,
+                  y: hy - 4 * unidad,
+                  width: 8 * unidad,
+                  height: 8 * unidad,
+                  rx: 1.5 * unidad,
                   fill: '#38bdf8',
                   stroke: '#0f172a',
-                  'stroke-width': 1,
+                  'stroke-width': unidad,
                   'data-hb-handle': dir,
                   'data-hb-id': item.id,
                   class: `hb-handle hb-handle-${dir}`,
@@ -539,6 +635,8 @@
             width: mw,
             height: mh,
             class: 'hb-marquee',
+            'stroke-width': 1.25 / zoom,
+            'stroke-dasharray': `${4 / zoom} ${3 / zoom}`,
             'pointer-events': 'none',
           }),
         )
@@ -754,8 +852,36 @@
       if (item) abrirEditorTexto(item)
     })
 
+    svg.addEventListener('wheel', (ev) => {
+      if (!(ev.ctrlKey || ev.metaKey)) return
+      ev.preventDefault()
+      let delta = Number(ev.deltaY) || 0
+      if (ev.deltaMode === 1) delta *= 16
+      else if (ev.deltaMode === 2) delta *= Math.max(1, contenedor.clientHeight || 800)
+      delta = Math.max(-240, Math.min(240, delta))
+      if (!delta) return
+      const factor = Math.exp(-delta * ZOOM_RUEDA_SENSIBILIDAD)
+      setZoom(zoom * factor, { clientX: ev.clientX, clientY: ev.clientY })
+    }, { passive: false })
+
     wrap.addEventListener('keydown', (ev) => {
       if (ev.target && (ev.target.tagName === 'TEXTAREA' || ev.target.tagName === 'INPUT')) return
+      const modZoom = (ev.ctrlKey || ev.metaKey) && !ev.altKey
+      if (modZoom && (ev.key === '0' || ev.key === ')')) {
+        ev.preventDefault()
+        restablecerZoom()
+        return
+      }
+      if (modZoom && (ev.key === '+' || ev.key === '=')) {
+        ev.preventDefault()
+        zoomPaso(1)
+        return
+      }
+      if (modZoom && ev.key === '-') {
+        ev.preventDefault()
+        zoomPaso(-1)
+        return
+      }
       if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'z') {
         ev.preventDefault()
         if (ev.shiftKey) opciones?.alRehacer?.()
@@ -842,6 +968,9 @@
     })
 
     return {
+      ZOOM_MIN,
+      ZOOM_MAX,
+      ZOOM_PASO,
       cargar(nuevaPantalla, nuevoGrid, viewport) {
         pantalla = nuevaPantalla
         grid = nuevoGrid || [24, 48]
@@ -856,6 +985,17 @@
       },
       getSeleccionados() {
         return pantalla.el.filter((e) => seleccionados.has(e.id))
+      },
+      // Selección programática (panel de capas, inspector). Sincroniza el SVG
+      // sin re-render completo del boceto, así no se pierde la edición en curso.
+      seleccionar(ids) {
+        const lista = Array.isArray(ids) ? ids : [ids]
+        const vigentes = new Set(pantalla.el.map((e) => e.id))
+        const next = new Set(lista.filter((id) => vigentes.has(id)))
+        seleccionados = next
+        render()
+        notificarSeleccion()
+        return next.size
       },
       aplicarPropiedad(patch) {
         const items = pantalla.el.filter((e) => seleccionados.has(e.id))
@@ -931,14 +1071,13 @@
         mostrarGrid = Boolean(v)
         render()
       },
-      setZoom(z) {
-        zoom = Math.max(0.75, Math.min(2.5, Number(z) || 1.0))
-        render()
-        return zoom
-      },
+      setZoom,
       getZoom() {
         return zoom
       },
+      zoomPaso,
+      restablecerZoom,
+      limitarZoom,
       agregarCentro(tipo) {
         const def = TAMANO_DEFECTO[tipo] || [6, 3]
         const cx = Math.max(0, Math.floor((grid[0] - def[0]) / 2))
@@ -951,6 +1090,11 @@
 
   root.HermesBocetosLienzo = {
     PALETA_COLORES,
+    ZOOM_MIN,
+    ZOOM_MAX,
+    ZOOM_PASO,
+    limitarZoom,
+    siguienteZoom,
     crearLienzo,
     renderMiniaturaSvg,
     exportarPng,
