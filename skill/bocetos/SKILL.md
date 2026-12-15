@@ -86,8 +86,7 @@ Cuando el fallo aparece solo al cambiar de formato, conserva la primera visualiz
 
 ## La herramienta que lo renderiza
 
-Los bloques los pinta la extensión `hermes-bocetos` (2.2.x), no el DSL por sí solo: trae zoom, tiradores laterales, ventana independiente (`editor.html`) y, desde 2.2.x, tres niveles por **ancho real del panel** —`compacto` ≤480 px, `medio` 481–620 px, `amplio` >620 px— con capas e inspector plegables.
-El panel acoplado se queda en `medio` (~580 px) porque su ancho lo fija el layout del chat: `amplio`
+Los bloques los pinta la extensión `hermes-bocetos` (2.3.x), no el DSL por sí solo: trae zoom, tiradores laterales, ventana independiente (`editor.html`), tres niveles por **ancho real del panel** —`compacto` ≤480 px, `medio` 481–620 px, `amplio` >620 px— con capas e inspector plegables, y desde 2.3.0 un **catálogo local por conversación**: barra superior con Principal fijada + alternativas recientes + «Todos (N)», modal con lista/galería de miniaturas reales, revisiones históricas, duplicar/renombrar/favorita/eliminar con confirmación y comparador A/B de dos diseños sin alterar los originales. «Nueva alternativa» (en blanco o desde la principal) vive en esa barra; «+ Pantalla» sigue en la barra inferior y solo modifica el diseño activo. El panel acoplado se queda en `medio` (~580 px) porque su ancho lo fija el layout del chat: `amplio`
 (~1280 px) solo se alcanza en `editor.html`. No reportes como regresión que el panel acoplado no
 llegue a `amplio`; verifica ese nivel en la ventana independiente.
 
@@ -104,6 +103,10 @@ así, mira la URL antes de buscar una regresión: sin `sesion_id` y `hb_nonce` n
 arreglar. No entregues al usuario una URL directa a `editor.html`: indícale el botón del panel. Los
 bocetos se guardan por conversación, así que hay que abrir el chat donde se generaron o el panel
 sale vacío.
+
+## Repositorio público y sincronía
+
+El código público vive en `https://github.com/DrChifuu/hermes-bocetos` (rama `main`): `webui-extension/` es la copia de la extensión instalada en `/root/.hermes/webui/extensions/hermes-bocetos`, `skill/bocetos/` es esta skill más `scripts/boceto_a_html.py`, y `install.sh` lee la versión del manifest. La carpeta instalada **no es un repo git**: para publicar, clona el repositorio, copia el árbol del candidato sobre `webui-extension/`, sincroniza `skill/bocetos/SKILL.md` con la copia instalada y no subas evidencia interna ni `CAMBIOS.md`. Verifica el push leyendo el árbol remoto (`gh api repos/<owner>/<repo>/contents/...` → `base64 -d | sha256sum` contra el archivo local) y no solo el mensaje de `git push`. Al editar esta skill localmente, recuerda que la copia del repositorio queda desfasada hasta el siguiente push.
 
 ## Ejemplo válido
 
